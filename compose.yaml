@@ -1,0 +1,165 @@
+name: soa-bth6
+
+x-db: &db
+  command: ["--default-time-zone=+07:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+  healthcheck:
+    test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+    interval: 3s
+    timeout: 4s
+    retries: 30
+
+x-http: &http
+  test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',8000) ? 0 : 1);"]
+  interval: 3s
+  timeout: 3s
+  retries: 20
+
+x-app: &app
+  APP_ENV: local
+  APP_DEBUG: "false"
+  APP_TIMEZONE: Asia/Ho_Chi_Minh
+  DB_CONNECTION: mysql
+  DB_PORT: 3306
+  AUTH_SERVICE_URL: http://auth:8000
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports: ["127.0.0.1:8086:8000"]
+    environment:
+      AUTH_SERVICE_URL: http://auth:8000
+      PRODUCT_SERVICE_URL: http://products:8000
+      ORDER_SERVICE_URL: http://orders:8000
+      APP_ENV: local
+      REPORT_SERVICE_URL: http://reports:8000
+      APP_NAME: PIMS
+      APP_URL: http://127.0.0.1:8086
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      LOG_CHANNEL: stderr
+      APP_DEBUG: "false"
+      PHP_CLI_SERVER_WORKERS: 4
+    depends_on:
+      auth: {condition: service_healthy}
+      products: {condition: service_healthy}
+      orders: {condition: service_healthy}
+      reports: {condition: service_healthy}
+    healthcheck: *http
+
+  auth:
+    build: ./services/auth-service
+    ports: ["127.0.0.1:8600:8000"]
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/auth.sqlite
+    volumes: ["auth-data:/data"]
+    healthcheck: *http
+
+  product-db:
+    <<: *db
+    networks: [product-data-net]
+    image: mariadb:11.4
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: product_service_db
+      MARIADB_USER: products
+      MARIADB_PASSWORD: products_local
+    volumes: ["product-data:/var/lib/mysql"]
+
+  products:
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    networks: [default, product-data-net]
+    ports: ["127.0.0.1:8601:8000"]
+    depends_on:
+      product-db: {condition: service_healthy}
+      auth: {condition: service_healthy}
+    environment:
+      <<: *app
+      STOCK_SERVICE_KEY: ${STOCK_SERVICE_KEY:-bth6-local-only}
+      DB_HOST: product-db
+      DB_DATABASE: product_service_db
+      DB_USERNAME: products
+      DB_PASSWORD: products_local
+    healthcheck: *http
+
+  order-db:
+    <<: *db
+    networks: [order-data-net]
+    image: mariadb:11.4
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: order_service_db
+      MARIADB_USER: orders
+      MARIADB_PASSWORD: orders_local
+    volumes:
+      - order-data:/var/lib/mysql
+
+  orders:
+    build:
+      context: .
+      dockerfile: services/order-service/Dockerfile
+    networks: [default, order-data-net]
+    ports: ["127.0.0.1:8602:8000"]
+    depends_on:
+      order-db: {condition: service_healthy}
+      products: {condition: service_healthy}
+    environment:
+      <<: *app
+      PHP_CLI_SERVER_WORKERS: 4
+      STOCK_SERVICE_KEY: ${STOCK_SERVICE_KEY:-bth6-local-only}
+      DB_HOST: order-db
+      DB_DATABASE: order_service_db
+      DB_USERNAME: orders
+      DB_PASSWORD: orders_local
+      PRODUCT_SERVICE_URL: http://products:8000
+    healthcheck:
+      <<: *http
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/health') ? 0 : 1);"]
+
+  report-db:
+    <<: *db
+    image: mariadb:11.4
+    networks: [report-data-net]
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: report_service_db
+      MARIADB_USER: reports
+      MARIADB_PASSWORD: reports_local
+    volumes: ["report-data:/var/lib/mysql"]
+
+  reports:
+    build:
+      context: .
+      dockerfile: services/report-service/Dockerfile
+    networks: [default, report-data-net]
+    ports: ["127.0.0.1:8603:8000"]
+    depends_on:
+      report-db: {condition: service_healthy}
+      orders: {condition: service_healthy}
+    environment:
+      <<: *app
+      DB_HOST: report-db
+      DB_DATABASE: report_service_db
+      DB_USERNAME: reports
+      DB_PASSWORD: reports_local
+      ORDER_SERVICE_URL: http://orders:8000
+    healthcheck:
+      <<: *http
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/health') ? 0 : 1);"]
+
+networks:
+  report-data-net: {internal: true}
+  product-data-net: {internal: true}
+  order-data-net: {internal: true}
+
+volumes:
+  auth-data:
+  product-data:
+  order-data:
+  report-data:

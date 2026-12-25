@@ -1,0 +1,36 @@
+{
+    "name": "pims/order-service",
+    "description": "Bài thực hành 6 - Dịch vụ quản lý đơn đặt thuốc",
+    "type": "project",
+    "require": {
+        "php": "^8.2",
+        "ext-curl": "*",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "laravel/lumen-framework": "^11.0",
+        "pims/common": "^1.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../packages/pims-common",
+            "options": {
+                "symlink": false,
+                "versions": {
+                    "pims/common": "1.0.0"
+                }
+            }
+        }
+    ]
+}

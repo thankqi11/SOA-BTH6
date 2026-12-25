@@ -1,0 +1,13 @@
+**
+!gateway/
+!gateway/**
+!services/
+!services/**
+!packages/
+!packages/**
+**/.env
+**/storage/**
+**/vendor/**
+**/node_modules/**
+**/*.sqlite
+**/*.log

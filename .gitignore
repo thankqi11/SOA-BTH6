@@ -1,0 +1,13 @@
+.env
+vendor/
+storage/
+*.log
+bootstrap/cache/*.php
+**/bootstrap/cache/*.php
+node_modules/
+.phpunit.result.cache
+/.idea/
+/.vscode/
+.DS_Store
+*.sqlite
+*.postman_environment.json
