@@ -57,6 +57,9 @@ async function run() {
     const b = await product('Thuốc B thử nghiệm', '4.30', 3);
     const c = await product('Thuốc C thử nghiệm', '0.20', 0);
     const costly = await product('Kiểm tra giới hạn', '99999999.99', 5);
+    await request(products, 'PUT', '/products/' + b.id, {quantity:true}, 422);
+    assert.equal((await editProduct(b.id, {quantity:4})).quantity, 4);
+    assert.equal((await editProduct(b.id, {quantity:3})).quantity, 3);
     const initialCount = async () => (await get('/orders')).filter(o => o.customer_email === email).length;
 
     for (const q of [0, -1, 1.5, true, '3', 2147483648]) {
